@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Catur Online</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f4f1ea;--fg:#222;--card:#fff;--lt:#eeeed2;--dk:#769656;--ac:#2d6a4f;--mut:#777}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1d1f;--fg:#eee;--card:#2a2d30;--lt:#c9c9b0;--dk:#5d7a45;--ac:#52b788;--mut:#aaa}}
+:root[data-theme="dark"]{--bg:#1b1d1f;--fg:#eee;--card:#2a2d30;--lt:#c9c9b0;--dk:#5d7a45;--ac:#52b788;--mut:#aaa}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif}
+main{max-width:520px;margin:0 auto;padding:12px}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px #0002}
+h1{font-size:24px;margin:6px 0 12px}
+input{width:100%;padding:13px;border-radius:10px;border:1px solid #8886;background:var(--bg);color:var(--fg);font-size:16px;margin-bottom:8px}
+button{padding:12px 14px;border:0;border-radius:10px;background:var(--ac);color:#fff;font-size:15px;font-weight:600;margin:3px 3px 3px 0}
+button.s{background:#8885;color:var(--fg)}button:disabled{opacity:.4}
+.row{display:flex;gap:8px}.row>*{flex:1}
+#bd{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;width:100%;border-radius:8px;overflow:hidden;user-select:none}
+.sq{display:flex;align-items:center;justify-content:center;font-size:min(9vw,44px);position:relative;cursor:pointer;line-height:1}
+.l{background:var(--lt)}.d{background:var(--dk)}
+.sel{outline:4px solid #f5c542;outline-offset:-4px}.lm{box-shadow:inset 0 0 0 100px #f5e64277}
+.mv::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:#0004}
+.hf{box-shadow:inset 0 0 0 100px #3b82f688}.chk{box-shadow:inset 0 0 0 100px #e5393588}
+.W{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 0 1px #000}.B{color:#111;text-shadow:0 0 1px #fff8}
+.pl{display:flex;justify-content:space-between;padding:6px 4px;font-weight:600}
+.t{color:var(--mut);font-size:14px}#chat{max-height:180px;overflow:auto;margin-bottom:8px}
+.m{padding:6px 10px;border-radius:12px;margin:3px 0;max-width:85%;word-break:break-word;background:#8883}
+.m.me{margin-left:auto;background:var(--ac);color:#fff}.m small{opacity:.7;display:block;font-size:11px}
+#mv{font-size:13px;color:var(--mut);max-height:70px;overflow:auto}
+.hid{display:none}.code{font-size:34px;letter-spacing:6px;text-align:center;font-weight:800}
+</style></head><body><main>
+<h1>♞ Catur Online</h1>
+<div id="home">
+ <div class="card"><input id="nm" placeholder="Nama pemain" maxlength="16">
+ <button id="mk" style="width:100%">Buat Ruangan</button></div>
+ <div class="card"><input id="cd" placeholder="Kode ruangan" maxlength="5" style="text-transform:uppercase">
+ <button id="jn" class="s" style="width:100%">Masuk Ruangan</button></div>
+ <div id="err" class="t"></div>
+</div>
+<div id="game" class="hid">
+ <div class="card hid" id="wait"><div class="t">Menunggu lawan… bagikan kode:</div><div class="code" id="rc"></div>
+  <button id="cp">Salin Kode</button><button id="sh" class="s">Bagikan</button><button id="ca" class="s">Batalkan</button></div>
+ <div class="pl"><span id="top"></span><span class="t" id="tt"></span></div>
+ <div id="bd"></div>
+ <div class="pl"><span id="bot"></span><span id="st" class="t"></span></div>
+ <div class="card"><div id="res" style="font-weight:700"></div>
+  <button id="hn">💡 Petunjuk</button><button id="dr" class="s">Tawaran Draw</button><button id="rs" class="s">Menyerah</button><button id="rm" class="s hid">Rematch</button><button id="pg" class="s">Salin PGN</button><button id="lv" class="s">Keluar</button>
+  <div id="dq" class="hid">Lawan menawarkan seri: <button id="da">Terima</button><button id="dn" class="s">Tolak</button></div>
+  <div id="hint" class="t" style="margin-top:6px"></div></div>
+ <div class="card"><div id="mv"></div></div>
+ <div class="card"><b>💬 Chat</b><div id="chat"></div>
+  <div class="row"><input id="ci" placeholder="Ketik pesan…" maxlength="200" style="margin:0"><button id="cs" style="flex:0 0 auto">Kirim</button></div></div>
+</div></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import{getAuth,signInAnonymously}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import{getFirestore,doc,getDoc,setDoc,updateDoc,deleteDoc,onSnapshot}from"https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+// ===== GANTI BLOK INI DENGAN firebaseConfig MILIKMU =====
+const firebaseConfig={
+ apiKey:"AIzaSyBwIwBFAjeWWVfdskroyygcE5V2jPQYshw",
+ authDomain:"ular-tangga-de2d1.firebaseapp.com",
+ projectId:"ular-tangga-de2d1",
+ appId:"1:544984373656:web:88af36ee68aeba8528b3ed"
+};
+// ========================================================
+const app=initializeApp(firebaseConfig),auth=getAuth(app),fs=getFirestore(app);
+const W=s=>({exists:s.exists(),data:()=>s.data()});
+const makeDb=()=>({doc:p=>{const r=doc(fs,p);return{
+ get:async()=>W(await getDoc(r)),set:d=>setDoc(r,d),update:d=>updateDoc(r,d),delete:()=>deleteDoc(r),
+ onSnapshot:(n,e)=>onSnapshot(r,x=>n(W(x)),e)}}});
+const $=id=>document.getElementById(id);
+const G={w:{p:'♙',n:'♘',b:'♗',r:'♖',q:'♕',k:'♔'},b:{p:'♟',n:'♞',b:'♝',r:'♜',q:'♛',k:'♚'}};
+let db,uid,code,ref,unsub,R=null,g=new Chess(),sel=null,hintMv=null,lastChat=0,name='';
+const err=t=>$('err').textContent=t;
+(async()=>{
+ try{await signInAnonymously(auth);uid=auth.currentUser.uid;db=makeDb()}catch(e){console.error(e)}
+ if(!db||!uid){err('Gagal terhubung ke Firebase. Periksa firebaseConfig dan Anonymous Auth.');$('mk').disabled=$('jn').disabled=true;return}
+ try{name=localStorage.getItem('nm')||''}catch(e){}$('nm').value=name;
+ if(location.hash.length>1)join(location.hash.slice(1).toUpperCase());
+})();
+const gn=()=>{name=($('nm').value.trim()||'Pemain'+Math.floor(Math.random()*90+10)).slice(0,16);try{localStorage.setItem('nm',name)}catch(e){}return name};
+$('mk').onclick=async()=>{
+ const n=gn(),A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let c='';for(let i=0;i<5;i++)c+=A[Math.floor(Math.random()*A.length)];
+ const white=Math.random()<.5;
+ const d=white?{w:uid,wn:n,b:'',bn:''}:{b:uid,bn:n,w:'',wn:''};
+ try{await db.doc('rooms/'+c).set({...d,moves:[],chat:[],status:'wait',result:'',draw:'',host:uid});open(c)}catch(e){err('Gagal membuat ruangan.')}};
+$('jn').onclick=()=>join($('cd').value.trim().toUpperCase());
+async function join(c){
+ if(!/^[A-Z0-9]{5}$/.test(c))return err('Kode tidak valid (5 karakter).');
+ const n=gn();let s;try{s=await db.doc('rooms/'+c).get()}catch(e){return err('Koneksi gagal.')}
+ if(!s.exists)return err('Ruangan tidak ditemukan.');
+ const d=s.data();
+ if(d.w===uid||d.b===uid)return open(c);
+ if(d.w&&d.b)return err('Ruangan penuh.');
+ if(d.status!=='wait')return err('Permainan sudah dimulai.');
+ const u=d.w?{b:uid,bn:n,status:'play'}:{w:uid,wn:n,status:'play'};
+ try{await db.doc('rooms/'+c).update(u);open(c)}catch(e){err('Gagal masuk.')}}
+function open(c){code=c;ref=db.doc('rooms/'+c);try{location.hash=c}catch(e){}
+ $('home').classList.add('hid');$('game').classList.remove('hid');$('rc').textContent=c;
+ unsub=ref.onSnapshot(s=>{if(!s.exists){leave();err('Ruangan dibatalkan.');return}R=s.data();sync()},()=>{$('st').textContent='Koneksi terputus…'})}
+function leave(){if(unsub)unsub();R=null;$('game').classList.add('hid');$('home').classList.remove('hid');try{history.replaceState(null,'',location.pathname)}catch(e){}}
+$('lv').onclick=leave;
+$('ca').onclick=async()=>{await ref.delete()};
+$('cp').onclick=()=>{try{navigator.clipboard.writeText(code)}catch(e){}};
+$('sh').onclick=()=>{const t='Main catur denganku! Kode ruangan: '+code;navigator.share?navigator.share({text:t}).catch(()=>{}):navigator.clipboard&&navigator.clipboard.writeText(t)};
+const me=()=>R.w===uid?'w':R.b===uid?'b':null;
+function sync(){
+ g=new Chess();R.moves.forEach(m=>g.move(m));
+ const my=me()||'w',pl=R.status==='play';
+ $('wait').classList.toggle('hid',R.status!=='wait'||R.host!==uid);
+ $('top').textContent=(my==='w'?'⚫ '+(R.bn||'…'):'⚪ '+(R.wn||'…'));
+ $('bot').textContent=(my==='w'?'⚪ '+R.wn:'⚫ '+R.bn)+' (kamu)';
+ $('st').textContent=pl?'Giliran '+(g.turn()==='w'?'Putih':'Hitam')+(g.in_check()?' – SKAK!':''):'';
+ $('res').textContent=R.result;
+ $('rm').classList.toggle('hid',R.status!=='end');
+ $('hn').disabled=$('dr').disabled=$('rs').disabled=!pl;
+ $('dq').classList.toggle('hid',!(pl&&R.draw&&R.draw!==my));
+ sel=null;hintMv=null;$('hint').textContent='';draw();
+ const h=g.history();let t='';h.forEach((m,i)=>t+=(i%2?'':(i/2+1)+'. ')+m+' ');$('mv').textContent=t||'Belum ada langkah.';
+ const c=$('chat');c.innerHTML='';R.chat.forEach(x=>{const d=document.createElement('div');d.className='m'+(x.u===uid?' me':'');const s=document.createElement('small');s.textContent=x.n+' · '+new Date(x.ts).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});d.append(s,document.createTextNode(x.t));c.append(d)});c.scrollTop=1e9;
+}
+function draw(){
+ const my=me()||'w',b=g.board(),el=$('bd');el.innerHTML='';
+ const hist=g.history({verbose:true}),lm=hist[hist.length-1];
+ let moves=[];if(sel)moves=g.moves({square:sel,verbose:true});
+ let kingSq=null;if(g.in_check())b.forEach((r,i)=>r.forEach((p,j)=>{if(p&&p.type==='k'&&p.color===g.turn())kingSq='abcdefgh'[j]+(8-i)}));
+ for(let a=0;a<8;a++)for(let c=0;c<8;c++){
+  const i=my==='w'?a:7-a,j=my==='w'?c:7-c,sq='abcdefgh'[j]+(8-i),p=b[i][j];
+  const d=document.createElement('div');d.className='sq '+((i+j)%2?'d':'l');
+  if(lm&&(lm.from===sq||lm.to===sq))d.classList.add('lm');
+  if(sq===sel)d.classList.add('sel');
+  if(moves.some(m=>m.to===sq))d.classList.add('mv');
+  if(hintMv&&(hintMv.from===sq||hintMv.to===sq))d.classList.add('hf');
+  if(sq===kingSq)d.classList.add('chk');
+  if(p){const s=document.createElement('span');s.className=p.color.toUpperCase();s.textContent=G[p.color][p.type];d.append(s)}
+  d.onclick=()=>click(sq);el.append(d)}
+}
+async function click(sq){
+ const my=me();if(!R||R.status!=='play'||!my||g.turn()!==my)return;
+ const p=g.get(sq);
+ if(sel){const m=g.moves({square:sel,verbose:true}).find(x=>x.to===sq);
+  if(m){const r=g.move({from:sel,to:sq,promotion:'q'});if(r){
+   const u={moves:g.history()};
+   if(g.in_checkmate()){u.status='end';u.result='Skakmat! '+(my==='w'?R.wn:R.bn)+' menang.'}
+   else if(g.in_stalemate())Object.assign(u,{status:'end',result:'Seri: stalemate.'});
+   else if(g.insufficient_material())Object.assign(u,{status:'end',result:'Seri: material kurang.'});
+   else if(g.in_threefold_repetition())Object.assign(u,{status:'end',result:'Seri: pengulangan 3x.'});
+   else if(g.in_draw())Object.assign(u,{status:'end',result:'Seri: aturan 50 langkah.'});
+   u.draw='';sel=null;draw();try{await ref.update(u)}catch(e){$('st').textContent='Gagal kirim langkah'}return}}
+ }
+ sel=(p&&p.color===my)?sq:null;draw();
+}
+$('rs').onclick=()=>{if(confirm('Menyerah?')){const my=me();ref.update({status:'end',result:(my==='w'?R.wn:R.bn)+' menyerah. '+(my==='w'?R.bn:R.wn)+' menang.'})}};
+$('dr').onclick=()=>{ref.update({draw:me()});$('hint').textContent='Tawaran seri dikirim.'};
+$('da').onclick=()=>ref.update({status:'end',result:'Seri (disepakati).',draw:''});
+$('dn').onclick=()=>ref.update({draw:''});
+$('rm').onclick=()=>ref.update({w:R.b,wn:R.bn,b:R.w,bn:R.wn,moves:[],status:'play',result:'',draw:''});
+$('pg').onclick=()=>{const c=new Chess();R.moves.forEach(m=>c.move(m));try{navigator.clipboard.writeText(c.pgn());$('hint').textContent='PGN disalin.'}catch(e){}};
+async function send(){
+ const t=$('ci').value.trim();if(!t||!R||Date.now()-lastChat<1500)return;lastChat=Date.now();$('ci').value='';
+ const chat=[...R.chat,{u:uid,n:me()==='w'?R.wn:R.bn,t:t.slice(0,200),ts:Date.now()}].slice(-40);
+ try{await ref.update({chat})}catch(e){}}
+$('cs').onclick=send;$('ci').onkeydown=e=>{if(e.key==='Enter')send()};
+// Petunjuk: negamax alpha-beta kedalaman 3 pada posisi nyata
+const V={p:100,n:320,b:330,r:500,q:900,k:0};
+function ev(c){let s=0;c.board().forEach(r=>r.forEach(p=>{if(p)s+=(p.color===c.turn()?1:-1)*V[p.type]}));return s}
+function nm(c,d,a,b){
+ if(d===0)return ev(c);const ms=c.moves();
+ if(!ms.length)return c.in_check()?-99999-d:0;
+ ms.sort((x,y)=>(y.includes('x')-x.includes('x')));
+ for(const m of ms){c.move(m);const s=-nm(c,d-1,-b,-a);c.undo();if(s>a)a=s;if(a>=b)break}return a}
+$('hn').onclick=()=>{
+ const my=me();if(!R||R.status!=='play'||g.turn()!==my){$('hint').textContent='Tunggu giliranmu.';return}
+ $('hint').textContent='Menganalisis…';
+ setTimeout(()=>{
+  const ms=g.moves({verbose:true});let best=null,bs=-1e9;
+  ms.forEach(m=>{g.move(m.san);const s=-nm(g,2,-1e9,1e9);g.undo();if(s>bs){bs=s;best=m}});
+  if(!best)return;hintMv=best;
+  const N={p:'pion',n:'kuda',b:'gajah',r:'benteng',q:'ratu',k:'raja'},why=[];
+  if(g.in_check())why.push('kamu sedang skak, langkah ini mengatasinya');
+  if(best.captured)why.push('memakan '+N[best.captured]+' lawan');
+  if(best.flags.includes('k')||best.flags.includes('q'))why.push('melakukan rokade untuk melindungi raja');
+  if(best.promotion)why.push('promosi pion');
+  g.move(best.san);if(g.in_checkmate())why.push('SKAKMAT!');else if(g.in_check())why.push('memberi skak');g.undo();
+  if(!why.length)why.push(g.history().length<12?'mengembangkan bidak dan mengontrol pusat':'memperbaiki posisi tanpa kehilangan material');
+  $('hint').textContent='💡 Saran: '+N[best.piece]+' '+best.from+' → '+best.to+' ('+best.san+'): '+why.join(', ')+'. Skor posisi ≈ '+(bs/100).toFixed(1)+'.';
+  draw()},30)};
+</script></body></html>
